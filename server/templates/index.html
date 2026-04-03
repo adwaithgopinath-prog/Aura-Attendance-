@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AURA | Smart RFID Attendance</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        <!-- Mobile Header -->
+        <div class="mobile-header">
+            <div class="logo">
+                <i class="fas fa-microchip"></i>
+                <span>AURA</span>
+            </div>
+            <button class="menu-toggle" onclick="toggleSidebar()">
+                <i class="fas fa-bars"></i>
+            </button>
+        </div>
+
+        <!-- Sidebar Overlay (Mobile) -->
+        <div id="sidebar-overlay" class="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">
+                <i class="fas fa-microchip"></i>
+                <span>AURA</span>
+            </div>
+            <nav id="sidebar-nav">
+                <a href="#" class="nav-link active" data-target="dashboard"><i class="fas fa-th-large"></i> <span>Dashboard</span></a>
+                <a href="#" class="nav-link" data-target="daily-sheet"><i class="fas fa-edit"></i> <span>Daily Sheet</span></a>
+                <a href="#" class="nav-link" data-target="attendance-sheet"><i class="fas fa-clipboard-list"></i> <span>History</span></a>
+                <a href="#" class="nav-link" data-target="students"><i class="fas fa-user-graduate"></i> <span>Students</span></a>
+                <a href="#" class="nav-link" data-target="users"><i class="fas fa-users"></i> <span>Users</span></a>
+                <a href="#" class="nav-link" data-target="reports"><i class="fas fa-file-alt"></i> <span>Reports</span></a>
+                <a href="#" class="nav-link" data-target="manage-classes" id="nav-manage-classes"><i class="fas fa-chalkboard-teacher"></i> <span>Classes</span></a>
+                <a href="#" class="nav-link" data-target="analytics"><i class="fas fa-chart-pie"></i> <span>Analytics</span></a>
+                <a href="#" class="nav-link" data-target="notifications"><i class="fas fa-bell"></i> <span>Notifications</span> <span class="notif-badge" id="nav-notif-count">0</span></a>
+                <a href="#" class="nav-link" data-target="profile"><i class="fas fa-user"></i> <span>Profile</span></a>
+                <a href="#" class="nav-link" data-target="settings"><i class="fas fa-cog"></i> <span>Settings</span></a>
+            </nav>
+            <div class="sidebar-footer">
+                <div id="user-info" class="user-info"></div>
+                <a href="#" onclick="logout(); return false;" class="logout-btn">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </a>
+            </div>
+        </aside>
+
+        <!-- Login Overlay -->
+        <div id="login-overlay" class="login-overlay">
+            <div class="login-card">
+                <div class="logo">
+                    <i class="fas fa-microchip"></i>
+                    <span>AURA ADMIN</span>
+                </div>
+                <p>Please log in to access the control panel.</p>
+                <form onsubmit="handleLogin(event)">
+                    <div class="form-group">
+                        <label>Username</label>
+                        <input type="text" id="login-username" required placeholder="Enter username">
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="login-password" required placeholder="Enter password">
+                    </div>
+                    <div class="form-group flex-row space-between align-center">
+                        <label class="checkbox-container">
+                            <input type="checkbox" id="login-remember">
+                            <span class="checkmark"></span>
+                            Remember Me
+                        </label>
+                        <a href="#" class="forgot-password">Forgot Password?</a>
+                    </div>
+                    <button type="submit" class="btn-primary full-width">Login</button>
+                    <p id="login-error" class="error-msg"></p>
+                </form>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Dashboard View -->
+            <div id="dashboard-view" class="view-content active">
+                <header>
+                    <div class="header-left">
+                        <h1>Attendance Dashboard</h1>
+                        <p>Real-time tracking & analytics system</p>
+                    </div>
+                    <div class="header-right">
+                        <div class="subject-selector-ui">
+                            <label><i class="fas fa-book"></i> Subject:</label>
+                            <select id="current-subject-select" onchange="updateGlobalSubject()">
+                                <option value="General">General</option>
+                                <option value="DSA">Data Structures</option>
+                                <option value="DBMS">DBMS</option>
+                                <option value="OS">Operating Systems</option>
+                                <option value="Networking">Networking</option>
+                            </select>
+                        </div>
+                        <div class="status-indicator">
+                            <span class="dot pulse"></span> System Online
+                        </div>
+                    </div>
+                </header>
+
+                <!-- Enhanced Stats Cards -->
+                <section class="stats-grid">
+                    <div class="stat-card blue">
+                        <div class="stat-icon"><i class="fas fa-users"></i></div>
+                        <div class="stat-info">
+                            <h3>Total Students</h3>
+                            <p id="total-students">Loading...</p>
+                            <small>Registered students</small>
+                        </div>
+                    </div>
+                    <div class="stat-card green">
+                        <div class="stat-icon"><i class="fas fa-user-check"></i></div>
+                        <div class="stat-info">
+                            <h3>Present Today</h3>
+                            <p id="present-today">Loading...</p>
+                            <small id="attendance-rate">0% attendance</small>
+                        </div>
+                    </div>
+                    <div class="stat-card orange">
+                        <div class="stat-icon"><i class="fas fa-clock"></i></div>
+                        <div class="stat-info">
+                            <h3>Late Arrivals</h3>
+                            <p id="late-arrivals">0</p>
+                            <small>Today's late count</small>
+                        </div>
+                    </div>
+                    <div class="stat-card purple">
+                        <div class="stat-icon"><i class="fas fa-calendar-check"></i></div>
+                        <div class="stat-info">
+                            <h3>This Week</h3>
+                            <p id="weekly-attendance">0%</p>
+                            <small>Average attendance</small>
+                        </div>
+                    </div>
+                    <div class="stat-card gold last-scan-card" id="last-scan-container">
+                        <div class="stat-icon"><i class="fas fa-id-card"></i></div>
+                        <div class="stat-info">
+                            <h3>Last Scanned</h3>
+                            <p id="last-scan-name">None</p>
+                            <small id="last-scan-time">-</small>
+                        </div>
+                    </div>
+                    <div class="stat-card red">
+                        <div class="stat-icon"><i class="fas fa-exclamation-triangle"></i></div>
+                        <div class="stat-info">
+                            <h3>Absent Today</h3>
+                            <p id="absent-today">0</p>
+                            <small>Not marked present</small>
+                        </div>
+                    </div>
+                    <div class="stat-card cyan" id="active-session-card">
+                        <div class="stat-icon"><i class="fas fa-book-reader"></i></div>
+                        <div class="stat-info">
+                            <h3>Active Session</h3>
+                            <p id="active-session-name">General</p>
+                            <small id="active-session-time">Auto-detecting...</small>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- User Info Section -->
+                <section class="user-info-section">
+                    <div class="user-card">
+                        <div class="user-avatar-large">
+                            <i class="fas fa-user"></i>
+                        </div>
+                        <div class="user-details">
+                            <h3 id="dashboard-user-name">Loading...</h3>
+                            <p id="dashboard-user-role">Loading...</p>
+                            <div class="user-stats">
+                                <span><i class="fas fa-clock"></i> Last Login: <span id="last-login">Today</span></span>
+                                <span><i class="fas fa-calendar"></i> Active Days: <span id="active-days">0</span></span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Enhanced Charts Section -->
+                <section class="dashboard-charts">
+                    <div class="charts-row">
+                        <div class="chart-container">
+                            <h3>Weekly Attendance Trend</h3>
+                            <canvas id="attendanceTrendsChart"></canvas>
+                        </div>
+                        <div class="chart-container">
+                            <h3>Department Distribution</h3>
+                            <canvas id="departmentChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="charts-row">
+                        <div class="chart-container">
+                            <h3>Today's Status</h3>
+                            <canvas id="todayStatusChart"></canvas>
+                        </div>
+                        <div class="chart-container">
+                            <h3>Monthly Overview</h3>
+                            <canvas id="monthlyChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="charts-row">
+                        <div class="chart-container">
+                            <h3>Individual Performance (%)</h3>
+                            <canvas id="individualPerformanceChart"></canvas>
+                        </div>
+                        <div class="chart-container alerts-card">
+                            <h3><i class="fas fa-exclamation-triangle"></i> Low Attendance Alerts (< 75%)</h3>
+                            <div id="low-attendance-alerts" class="alerts-list">
+                                <div class="loading-spinner">Checking records...</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Quick Actions -->
+                <section class="quick-actions-section">
+                    <h3>Quick Actions</h3>
+                    <div class="quick-actions-grid">
+                        <button class="quick-action-btn" onclick="openModal('student-modal')">
+                            <i class="fas fa-user-plus"></i>
+                            <span>Add Student</span>
+                        </button>
+                        <button class="quick-action-btn" onclick="showDailySheet()">
+                            <i class="fas fa-edit"></i>
+                            <span>Daily Sheet</span>
+                        </button>
+                        <button class="quick-action-btn" onclick="exportAttendance()">
+                            <i class="fas fa-download"></i>
+                            <span>Export Data</span>
+                        </button>
+                        <button class="quick-action-btn" onclick="showView('reports-view')">
+                            <i class="fas fa-chart-bar"></i>
+                            <span>View Reports</span>
+                        </button>
+                        <button class="quick-action-btn" onclick="simulateRFIDScan()">
+                            <i class="fas fa-wifi"></i>
+                            <span>Simulate RFID</span>
+                        </button>
+                        <button class="quick-action-btn" onclick="showView('settings-view')">
+                            <i class="fas fa-cog"></i>
+                            <span>Settings</span>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Recent Logs -->
+                <section class="logs-section">
+                    <div class="section-header">
+                        <h2>Real-time Entry Logs</h2>
+                        <div class="header-actions">
+                            <button class="btn-secondary" onclick="clearLogs()"><i class="fas fa-trash-alt"></i> Clear Logs</button>
+                            <button class="btn-primary" onclick="refreshData()"><i class="fas fa-sync-alt"></i> Refresh</button>
+                        </div>
+                    </div>
+                    <div class="table-container">
+                        <table id="attendance-table">
+                            <thead>
+                                <tr>
+                                    <th>Student Name</th>
+                                    <th>Section</th>
+                                    <th>UID</th>
+                                    <th>Subject</th>
+                                    <th>Time In</th>
+                                    <th>Time Out</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="attendance-body">
+                                <!-- Data will be injected here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Daily Attendance Sheet View -->
+            <div id="daily-sheet-view" class="view-content">
+                <header class="view-header">
+                    <div class="header-info">
+                        <h1>Daily Attendance Sheet</h1>
+                        <p>Mark presence/absence for <span id="current-sheet-subject-display" class="highlight-text">General</span> on <span id="current-sheet-date"></span></p>
+                    </div>
+                    <div class="header-actions">
+                        <button class="btn-primary" onclick="fetchDailySheet()"><i class="fas fa-sync-alt"></i> Refresh</button>
+                    </div>
+                </header>
+
+                <div class="table-container">
+                    <table id="sheet-table">
+                        <thead>
+                            <tr>
+                                <th>Roll Number</th>
+                                <th>Student Name</th>
+                                <th>Section</th>
+                                <th>Current Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sheet-body">
+                            <!-- Injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+
+            <!-- Students View -->
+            <div id="students-view" class="view-content">
+                <header>
+                    <div class="header-left">
+                        <h1>Student Management</h1>
+                        <p>Register and manage student identities</p>
+                    </div>
+                    <div class="header-right">
+                        <button class="btn-primary" onclick="resetStudentForm(); openModal('student-modal')">
+                            <i class="fas fa-plus"></i> Add Student
+                        </button>
+                        <button class="btn-secondary" onclick="exportStudents()">
+                            <i class="fas fa-download"></i> Export
+                        </button>
+                    </div>
+                </header>
+
+                <!-- Filters Section -->
+                <section class="filters-section">
+                    <div class="filters-grid">
+                        <div class="filter-group">
+                            <label><i class="fas fa-building"></i> Department</label>
+                            <select id="filter-dept" onchange="filterStudents()">
+                                <option value="">All Departments</option>
+                                <option value="ENTC">ENTC</option>
+                                <option value="CS">Computer</option>
+                                <option value="IT">IT</option>
+                                <option value="MECH">Mechanical</option>
+                                <option value="CIVIL">Civil</option>
+                            </select>
+                        </div>
+                        
+                        <div class="filter-group">
+                            <label><i class="fas fa-graduation-cap"></i> Year</label>
+                            <select id="filter-year" onchange="filterStudents()">
+                                <option value="">All Years</option>
+                                <option value="FE">First Year</option>
+                                <option value="SE">Second Year</option>
+                                <option value="TE">Third Year</option>
+                                <option value="BE">Fourth Year</option>
+                            </select>
+                        </div>
+                        
+                        <div class="filter-group">
+                            <label><i class="fas fa-toggle-on"></i> Status</label>
+                            <select id="filter-status" onchange="filterStudents()">
+                                <option value="">All Status</option>
+                                <option value="Active">Active</option>
+                                <option value="Inactive">Inactive</option>
+                            </select>
+                        </div>
+                        
+                        <div class="filter-group">
+                            <label><i class="fas fa-search"></i> Search</label>
+                            <input type="text" id="search-students" placeholder="Search by name, roll, or RFID..." onkeyup="filterStudents()">
+                        </div>
+                    </div>
+                    
+                    <div class="filter-actions">
+                        <button class="btn-secondary" onclick="clearStudentFilters()">
+                            <i class="fas fa-times"></i> Clear Filters
+                        </button>
+                        <div class="stats-summary">
+                            <span id="students-count">0 Students</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Statistics Bar -->
+                <section class="stats-bar">
+                    <div class="stat-item">
+                        <span class="stat-label">Total Students:</span>
+                        <span id="students-total-count" class="stat-value">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Active:</span>
+                        <span id="students-active-count" class="stat-value present">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Inactive:</span>
+                        <span id="students-inactive-count" class="stat-value absent">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">With RFID:</span>
+                        <span id="students-rfid-count" class="stat-value">0</span>
+                    </div>
+                </section>
+
+                <section class="table-section">
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th onclick="sortStudents('photo')">
+                                        Photo <i class="fas fa-sort"></i>
+                                    </th>
+                                    <th onclick="sortStudents('name')">
+                                        Name <i class="fas fa-sort"></i>
+                                    </th>
+                                    <th onclick="sortStudents('roll_number')">
+                                        Roll Number <i class="fas fa-sort"></i>
+                                    </th>
+                                    <th onclick="sortStudents('rfid_uid')">
+                                        RFID UID <i class="fas fa-sort"></i>
+                                    </th>
+                                    <th onclick="sortStudents('department')">
+                                        Department <i class="fas fa-sort"></i>
+                                    </th>
+                                    <th onclick="sortStudents('year')">
+                                        Year <i class="fas fa-sort"></i>
+                                    </th>
+                                    <th onclick="sortStudents('email')">
+                                        Email <i class="fas fa-sort"></i>
+                                    </th>
+                                    <th onclick="sortStudents('status')">
+                                        Status <i class="fas fa-sort"></i>
+                                    </th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="students-table-body">
+                                <!-- Data will be injected here -->
+                            </tbody>
+                        </table>
+                        
+                        <!-- Loading State -->
+                        <div id="students-loading" class="loading-state" style="display: none;">
+                            <i class="fas fa-spinner fa-spin"></i>
+                            <p>Loading students...</p>
+                        </div>
+                        
+                        <!-- Empty State -->
+                        <div id="students-empty" class="empty-state" style="display: none;">
+                            <i class="fas fa-user-graduate"></i>
+                            <p>No students found</p>
+                            <button class="btn-primary" onclick="openModal('student-modal')">Add First Student</button>
+                        </div>
+                    </div>
+                    
+                    <!-- Pagination -->
+                    <div class="pagination">
+                        <button onclick="previousStudentPage()" id="students-prev-btn" disabled>
+                            <i class="fas fa-chevron-left"></i> Previous
+                        </button>
+                        <span id="students-page-info">Page 1 of 1</span>
+                        <button onclick="nextStudentPage()" id="students-next-btn" disabled>
+                            Next <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Reports View -->
+            <div id="reports-view" class="view-content">
+                <header class="view-header">
+                    <div class="header-info">
+                        <h1>Attendance Reports</h1>
+                        <p>Analyze and export detailed records</p>
+                    </div>
+                    <div class="report-actions-complex">
+                        <div class="filter-group">
+                            <label>Class:</label>
+                            <select id="report-subject-filter" onchange="loadReport('daily')">
+                                <option value="All">All Subjects</option>
+                                <option value="General">General</option>
+                                <option value="DSA">Data Structures</option>
+                                <option value="DBMS">DBMS</option>
+                                <option value="OS">Operating Systems</option>
+                                <option value="Networking">Networking</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label>Daily:</label>
+                            <input type="date" id="report-date-filter" onchange="loadReport('daily')">
+                        </div>
+                        <div class="filter-group">
+                            <label>Monthly:</label>
+                            <input type="month" id="report-month-filter" onchange="loadReport('monthly')">
+                        </div>
+                        <div class="export-dropdown-container">
+                            <button class="btn-primary dropdown-btn"><i class="fas fa-download"></i> Export <i class="fas fa-chevron-down"></i></button>
+                            <div class="export-options">
+                                <a href="/api/reports/export/pdf"><i class="far fa-file-pdf"></i> PDF Report</a>
+                                <a href="/api/reports/export/xlsx"><i class="far fa-file-excel"></i> Excel Sheet</a>
+                                <a href="/api/reports/export/csv"><i class="fas fa-file-csv"></i> CSV File</a>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <div class="table-container">
+                    <table id="reports-table">
+                        <thead>
+                            <tr id="reports-header-row">
+                                <!-- Dynamic -->
+                            </tr>
+                        </thead>
+                        <tbody id="reports-body">
+                            <!-- Injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Analytics View -->
+            <div id="analytics-view" class="view-content">
+                <header class="view-header">
+                    <div class="header-info">
+                        <h1>System Analytics</h1>
+                        <p>Performance tracking and defaulter lists</p>
+                    </div>
+                </header>
+
+                <div class="analytics-grid">
+                    <div class="analytics-card chart-card">
+                        <h3>Overall Attendance Percentage</h3>
+                        <div class="chart-content">
+                            <canvas id="percentageDistributionChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="analytics-card table-card">
+                        <h3>Critical Defaulters (< 75%)</h3>
+                        <div class="table-container minimal">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>Roll</th>
+                                        <th>Presence</th>
+                                        <th>Pct</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="defaulter-body">
+                                    <!-- Dynamic -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+
+            </div>
+
+            <!-- Add/Edit Student Modal -->
+            <div id="student-modal" class="modal">
+                <div class="modal-content wide">
+                    <h3 id="modal-title">Register New Student</h3>
+                    <div class="student-form-container">
+                        <input type="hidden" id="modal-student-id">
+                        <div class="form-left">
+                            <div class="form-grid-2">
+                                <div class="form-group span-2">
+                                    <label>Full Name *</label>
+                                    <input type="text" id="modal-name" placeholder="Enter student name" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Roll Number *</label>
+                                    <input type="text" id="modal-roll" placeholder="ENTC-XXX" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Status</label>
+                                    <select id="modal-status">
+                                        <option value="Active">Active</option>
+                                        <option value="Inactive">Inactive</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Department *</label>
+                                    <select id="modal-dept" required>
+                                        <option value="">Select Department</option>
+                                        <option value="ENTC">ENTC</option>
+                                        <option value="CS">Computer Science</option>
+                                        <option value="IT">Information Tech</option>
+                                        <option value="MECH">Mechanical</option>
+                                        <option value="CIVIL">Civil</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Year *</label>
+                                    <select id="modal-year" required>
+                                        <option value="">Select Year</option>
+                                        <option value="FE">First Year</option>
+                                        <option value="SE">Second Year</option>
+                                        <option value="TE">Third Year</option>
+                                        <option value="BE">Fourth Year</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Email Address</label>
+                                    <input type="email" id="modal-email" placeholder="student@example.com">
+                                </div>
+                                <div class="form-group">
+                                    <label>Phone Number</label>
+                                    <input type="text" id="modal-phone" placeholder="+91 XXXX XXXX">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="form-right">
+                            <div class="rfid-section">
+                                <h4><i class="fas fa-id-card"></i> RFID Configuration</h4>
+                                <div class="rfid-input-group">
+                                    <div class="form-group">
+                                        <label>RFID UID</label>
+                                        <div class="rfid-input-wrapper">
+                                            <input type="text" id="modal-uid" placeholder="Scan RFID or enter UID manually" readonly>
+                                            <button type="button" class="btn-secondary" onclick="scanRFID()">
+                                                <i class="fas fa-wifi"></i> Scan
+                                            </button>
+                                        </div>
+                                        <small id="rfid-status" class="rfid-status">📡 Click scan to detect RFID card automatically</small>
+                                        <div class="rfid-instructions">
+                                            <p><strong>How to use:</strong></p>
+                                            <ol>
+                                                <li>Click the "Scan" button</li>
+                                                <li>Hold RFID card near the scanner</li>
+                                                <li>UID will be auto-filled</li>
+                                                <li>Or enter UID manually if needed</li>
+                                            </ol>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="auto-detect-section">
+                                <h4><i class="fas fa-magic"></i> Auto-Detection Features</h4>
+                                <div class="auto-detect-info">
+                                    <div class="detect-item">
+                                        <i class="fas fa-building"></i>
+                                        <div>
+                                            <strong>Department Auto-Detect</strong>
+                                            <p>Type roll number like "ENTC001" → Department auto-set to ENTC</p>
+                                        </div>
+                                    </div>
+                                    <div class="detect-item">
+                                        <i class="fas fa-graduation-cap"></i>
+                                        <div>
+                                            <strong>Year Auto-Detect</strong>
+                                            <p>Roll number "ENTC25XXX" → Auto-detected as First Year</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="photo-section">
+                                <h4><i class="fas fa-camera"></i> Student Photo</h4>
+                                <div class="photo-upload-area">
+                                    <div class="photo-preview" id="photo-preview">
+                                        <i class="fas fa-user"></i>
+                                        <span>No photo</span>
+                                    </div>
+                                    <div class="photo-controls">
+                                        <input type="file" id="modal-photo-file" accept="image/*" style="display: none;" onchange="previewPhoto(event)">
+                                        <button type="button" class="btn-secondary" onclick="document.getElementById('modal-photo-file').click()">
+                                            <i class="fas fa-upload"></i> Upload Photo
+                                        </button>
+                                        <input type="text" id="modal-photo" placeholder="Or enter photo URL">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="modal-footer">
+                        <button type="button" class="btn-secondary" onclick="closeModal('student-modal')">Cancel</button>
+                        <button type="button" class="btn-primary" onclick="saveStudent()">
+                            <i class="fas fa-save"></i> Save Student
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+    <!-- User Registration Modal -->
+    <div id="user-modal" class="modal">
+        <div class="modal-content wide">
+            <h3 id="user-modal-title">Register New User</h3>
+            <form id="user-registration-form" class="form-grid-2">
+                <div class="form-group">
+                    <label>Username *</label>
+                    <input type="text" name="username" required placeholder="Enter username">
+                </div>
+                <div class="form-group">
+                    <label>Password *</label>
+                    <input type="password" name="password" required placeholder="Enter password">
+                </div>
+                <div class="form-group">
+                    <label>First Name</label>
+                    <input type="text" name="first_name" placeholder="Enter first name">
+                </div>
+                <div class="form-group">
+                    <label>Last Name</label>
+                    <input type="text" name="last_name" placeholder="Enter last name">
+                </div>
+                <div class="form-group">
+                    <label>Email Address</label>
+                    <input type="email" name="email" placeholder="user@example.com">
+                </div>
+                <div class="form-group">
+                    <label>Phone Number</label>
+                    <input type="text" name="phone" placeholder="+91 XXXX XXXX">
+                </div>
+                <div class="form-group">
+                    <label>Role *</label>
+                    <select name="role" required>
+                        <option value="">Select Role</option>
+                        <option value="Admin">Admin</option>
+                        <option value="Teacher">Teacher</option>
+                        <option value="Student">Student</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Assigned Subject (for Teachers)</label>
+                    <select name="assigned_subject" id="modal-assigned-subject">
+                        <option value="All">All Subjects</option>
+                        <option value="Mathematics">Mathematics</option>
+                        <option value="Electronics Circuits">Electronics Circuits</option>
+                        <option value="Data Structures">Data Structures</option>
+                        <option value="Operating Systems">Operating Systems</option>
+                    </select>
+                </div>
+                <div class="form-group span-2">
+                    <button type="button" class="btn-secondary" onclick="closeModal('user-modal')">Cancel</button>
+                    <button type="button" class="btn-primary" onclick="registerNewUser()">Register User</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Manage Classes View (Admin Only) -->
+    <div id="manage-classes-view" class="view-content">
+        <header>
+            <div class="header-left">
+                <h1>Class & Subject Management</h1>
+                <p>Configure departments, subjects, and session schedules</p>
+            </div>
+        </header>
+
+        <div class="management-tabs">
+            <button class="m-tab-btn active" onclick="showMTab('depts')">Departments</button>
+            <button class="m-tab-btn" onclick="showMTab('subjects')">Subjects</button>
+            <button class="m-tab-btn" onclick="showMTab('sessions')">Session Timings</button>
+        </div>
+
+        <!-- Departments Tab -->
+        <section id="m-tab-depts" class="m-tab-content active">
+            <div class="section-actions">
+                <h3>Department List</h3>
+                <button class="btn-primary" onclick="openModal('dept-modal')"><i class="fas fa-plus"></i> New Department</button>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr><th>ID</th><th>Department Name</th><th>Code</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody id="depts-table-body"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Subjects Tab -->
+        <section id="m-tab-subjects" class="m-tab-content">
+            <div class="section-actions">
+                <h3>Subject List</h3>
+                <button class="btn-primary" onclick="openModal('subject-modal')"><i class="fas fa-plus"></i> New Subject</button>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr><th>ID</th><th>Subject Name</th><th>Code</th><th>Department</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody id="subjects-table-body"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Sessions Tab -->
+        <section id="m-tab-sessions" class="m-tab-content">
+            <div class="section-actions">
+                <h3>Session Schedule</h3>
+                <button class="btn-primary" onclick="openModal('session-modal')"><i class="fas fa-plus"></i> Add Timing</button>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr><th>Subject</th><th>Start Time</th><th>End Time</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody id="sessions-table-body"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <!-- Users Management View -->
+    <div id="users-view" class="view-content">
+        <header>
+            <div class="header-left">
+                <h1>User Management</h1>
+                <p>Manage system users and roles</p>
+            </div>
+            <div class="header-right">
+                <button class="btn-primary" onclick="openModal('user-modal')">
+                    <i class="fas fa-plus"></i> Add User
+                </button>
+            </div>
+        </header>
+
+        <section class="data-table">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Username</th>
+                        <th>Full Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="users-table-body">
+                    <!-- Users will be loaded here -->
+                </tbody>
+            </table>
+        </section>
+    </div>
+
+    <!-- Profile Management View -->
+    <div id="profile-view" class="view-content">
+        <header>
+            <div class="header-left">
+                <h1>My Profile</h1>
+                <p>Manage your personal information</p>
+            </div>
+        </header>
+
+        <section class="profile-section">
+            <div class="profile-card">
+                <div class="profile-photo">
+                    <img id="profile-photo-img" src="/static/images/default-avatar.png" alt="Profile Photo">
+                    <div class="photo-upload">
+                        <input type="file" id="profile-photo-input" accept="image/*" style="display: none;">
+                        <button class="btn-secondary" onclick="document.getElementById('profile-photo-input').click()">
+                            <i class="fas fa-camera"></i> Change Photo
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="profile-info">
+                    <form id="profile-form" class="form-grid-2">
+                        <div class="form-group">
+                            <label>First Name</label>
+                            <input type="text" id="profile-first-name" name="first_name">
+                        </div>
+                        <div class="form-group">
+                            <label>Last Name</label>
+                            <input type="text" id="profile-last-name" name="last_name">
+                        </div>
+                        <div class="form-group">
+                            <label>Email Address</label>
+                            <input type="email" id="profile-email" name="email">
+                        </div>
+                        <div class="form-group">
+                            <label>Phone Number</label>
+                            <input type="text" id="profile-phone" name="phone">
+                        </div>
+                        <div class="form-group">
+                            <label>New Password</label>
+                            <input type="password" id="profile-password" name="password" placeholder="Leave blank to keep current">
+                        </div>
+                        <div class="form-group">
+                            <label>Attendance Percentage</label>
+                            <div id="profile-attendance-percentage" class="attendance-display">-</div>
+                        </div>
+                        <div class="form-group span-2">
+                            <button type="button" class="btn-primary" onclick="updateProfile()">
+                                <i class="fas fa-save"></i> Update Profile
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Enhanced Settings View -->
+    <div id="settings-view" class="view-content">
+        <header>
+            <div class="header-left">
+                <h1>Settings</h1>
+                <p>System configuration and bulk operations</p>
+            </div>
+        </header>
+
+        <section class="settings-grid">
+            <div class="setting-card">
+                <h3><i class="fas fa-upload"></i> Bulk Student Upload</h3>
+                <p>Upload multiple students from a CSV file</p>
+                <div class="csv-upload">
+                    <input type="file" id="csv-file-input" accept=".csv" style="display: none;">
+                    <button class="btn-secondary" onclick="document.getElementById('csv-file-input').click()">
+                        <i class="fas fa-file-csv"></i> Select CSV File
+                    </button>
+                    <div id="csv-upload-status"></div>
+                </div>
+                <div class="csv-template">
+                    <h4>CSV Template:</h4>
+                    <code>name,roll_number,rfid_uid,department,year,email,phone</code>
+                </div>
+            </div>
+
+            <div class="setting-card">
+                <h3><i class="fas fa-user-plus"></i> User Registration</h3>
+                <p>Register new system users</p>
+                <button class="btn-primary" onclick="openModal('user-modal')">
+                    <i class="fas fa-plus"></i> Add New User
+                </button>
+            </div>
+
+            <div class="setting-card">
+                <h3><i class="fas fa-database"></i> Database Management</h3>
+                <p>Manage system data</p>
+                <div class="flex-actions">
+                    <button class="btn-danger" onclick="clearAttendanceData()">
+                        <i class="fas fa-trash"></i> Clear Attendance
+                    </button>
+                </div>
+            </div>
+
+            <div class="setting-card">
+                <h3><i class="fas fa-ruler-combined"></i> Attendance Rules</h3>
+                <p>Configure global system requirements</p>
+                <div class="form-group row">
+                    <label>Min Attendance %</label>
+                    <input type="number" id="rule-min-attendance" value="75" min="0" max="100">
+                </div>
+                <button class="btn-primary full-width" onclick="saveRules()">
+                    <i class="fas fa-save"></i> Save Rules
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <!-- Attendance Sheet View -->
+    <div id="attendance-sheet-view" class="view-content">
+        <header>
+            <div class="header-left">
+                <h1>Attendance Sheet</h1>
+                <p>Complete attendance records</p>
+            </div>
+            <div class="header-right">
+                <button class="btn-primary" onclick="refreshData()">
+                    <i class="fas fa-sync-alt"></i> Refresh
+                </button>
+                <button class="btn-secondary" onclick="exportAttendanceSheet()">
+                    <i class="fas fa-download"></i> Export
+                </button>
+            </div>
+        </header>
+
+        <!-- Filters Section -->
+        <section class="filters-section">
+            <div class="filters-grid">
+                <div class="filter-group">
+                    <label><i class="fas fa-calendar"></i> Date Range</label>
+                    <div class="date-range">
+                        <input type="date" id="start-date" onchange="filterAttendance()">
+                        <span>to</span>
+                        <input type="date" id="end-date" onchange="filterAttendance()">
+                    </div>
+                </div>
+                
+                <div class="filter-group">
+                    <label><i class="fas fa-book"></i> Subject</label>
+                    <select id="subject-filter" onchange="filterAttendance()">
+                        <option value="">All Subjects</option>
+                        <option value="General">General</option>
+                        <option value="DSA">Data Structures</option>
+                        <option value="DBMS">DBMS</option>
+                        <option value="OS">Operating Systems</option>
+                        <option value="Networking">Networking</option>
+                    </select>
+                </div>
+                
+                <div class="filter-group">
+                    <label><i class="fas fa-filter"></i> Status</label>
+                    <select id="status-filter" onchange="filterAttendance()">
+                        <option value="">All Status</option>
+                        <option value="Present">Present</option>
+                        <option value="Late">Late</option>
+                        <option value="Absent">Absent</option>
+                    </select>
+                </div>
+                
+                <div class="filter-group">
+                    <label><i class="fas fa-search"></i> Search</label>
+                    <input type="text" id="search-input" placeholder="Search by name or roll..." onkeyup="filterAttendance()">
+                </div>
+            </div>
+            
+            <div class="filter-actions">
+                <button class="btn-secondary" onclick="clearFilters()">
+                    <i class="fas fa-times"></i> Clear Filters
+                </button>
+                <button class="btn-primary" onclick="applyFilters()">
+                    <i class="fas fa-check"></i> Apply Filters
+                </button>
+            </div>
+        </section>
+
+        <!-- Statistics Bar -->
+        <section class="stats-bar">
+            <div class="stat-item">
+                <span class="stat-label">Total Records:</span>
+                <span id="total-records" class="stat-value">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Present:</span>
+                <span id="present-count" class="stat-value present">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Late:</span>
+                <span id="late-count" class="stat-value late">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Absent:</span>
+                <span id="absent-count" class="stat-value absent">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Attendance %:</span>
+                <span id="attendance-percentage" class="stat-value">0%</span>
+            </div>
+        </section>
+
+        <section class="table-section">
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th onclick="sortTable('name')">
+                                Student Name <i class="fas fa-sort"></i>
+                            </th>
+                            <th>Section</th>
+                            <th onclick="sortTable('roll_number')">
+                                Roll Number <i class="fas fa-sort"></i>
+                            </th>
+                            <th onclick="sortTable('subject')">
+                                Subject <i class="fas fa-sort"></i>
+                            </th>
+                            <th onclick="sortTable('scan_date')">
+                                Date <i class="fas fa-sort"></i>
+                            </th>
+                            <th onclick="sortTable('scan_time')">
+                                Time In <i class="fas fa-sort"></i>
+                            </th>
+                            <th onclick="sortTable('scan_time_out')">
+                                Time Out <i class="fas fa-sort"></i>
+                            </th>
+                            <th onclick="sortTable('status')">
+                                Status <i class="fas fa-sort"></i>
+                            </th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="attendance-sheet-body">
+                        <!-- Data will be injected here -->
+                    </tbody>
+                </table>
+                
+                <!-- Loading State -->
+                <div id="attendance-loading" class="loading-state" style="display: none;">
+                    <i class="fas fa-spinner fa-spin"></i>
+                    <p>Loading attendance data...</p>
+                </div>
+                
+                <!-- Empty State -->
+                <div id="attendance-empty" class="empty-state" style="display: none;">
+                    <i class="fas fa-clipboard-list"></i>
+                    <p>No attendance records found</p>
+                    <button class="btn-primary" onclick="refreshData()">Refresh Data</button>
+                </div>
+            </div>
+            
+            <!-- Pagination -->
+            <div class="pagination">
+                <button onclick="previousPage()" id="prev-btn" disabled>
+                    <i class="fas fa-chevron-left"></i> Previous
+                </button>
+                <span id="page-info">Page 1 of 1</span>
+                <button onclick="nextPage()" id="next-btn" disabled>
+                    Next <i class="fas fa-chevron-right"></i>
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <!-- Reports View -->
+    <div id="reports-view" class="view-content">
+        <header>
+            <div class="header-left">
+                <h1>Attendance Reports</h1>
+                <p>Generate, preview and export attendance data</p>
+            </div>
+            <div class="header-right">
+                <div class="report-actions-complex">
+                    <div class="filter-group">
+                        <label>Date:</label>
+                        <input type="date" id="report-main-date" value="">
+                    </div>
+                    <div class="filter-group">
+                        <label>Subject:</label>
+                        <select id="report-main-subject">
+                            <option value="All">All Subjects</option>
+                            <option value="General">General</option>
+                            <option value="DSA">Data Structures</option>
+                            <option value="DBMS">DBMS</option>
+                            <option value="OS">Operating Systems</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <section class="reports-section">
+            <div id="reports-container" class="reports-grid">
+                <!-- Reports will be dynamically loaded here -->
+            </div>
+        </section>
+    </div>
+
+    <!-- Report Preview Modal -->
+    <div id="report-modal" class="modal">
+        <div class="modal-content wide">
+            <div class="modal-header">
+                <h3 id="report-modal-title">Report Preview</h3>
+                <div class="export-controls">
+                    <button class="btn-secondary btn-sm" onclick="exportReport('csv')"><i class="fas fa-file-csv"></i> CSV</button>
+                    <button class="btn-secondary btn-sm" onclick="exportReport('xlsx')"><i class="fas fa-file-excel"></i> Excel</button>
+                    <button class="btn-secondary btn-sm" onclick="exportReport('pdf')"><i class="fas fa-file-pdf"></i> PDF</button>
+                    <button class="btn-primary btn-sm" onclick="printReport()"><i class="fas fa-print"></i> Print</button>
+                </div>
+            </div>
+            <div id="report-preview-container" class="report-preview">
+                <div class="loading-spinner">Fetching report data...</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" onclick="closeModal('report-modal')">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Analytics View -->
+    <div id="analytics-view" class="view-content">
+        <header>
+            <div class="header-left">
+                <h1>Analytics</h1>
+                <p>Attendance trends and statistics</p>
+            </div>
+        </header>
+
+        <section class="analytics-section">
+            <div class="analytics-grid">
+                <div class="chart-container-large">
+                    <h3>Attendance Trends</h3>
+                    <canvas id="attendanceTrendsChart"></canvas>
+                </div>
+                
+                <div class="analytics-cards">
+                    <div class="analytics-card">
+                        <h3>Department Statistics</h3>
+                        <div id="department-stats" class="stats-grid">
+                            <!-- Department stats will be loaded here -->
+                        </div>
+                    </div>
+                    
+                    <div class="analytics-card">
+                        <h3>Weekly Attendance</h3>
+                        <div id="weekly-attendance" class="weekly-stats">
+                            <!-- Weekly stats will be loaded here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Notifications View -->
+    <div id="notifications-view" class="view-content">
+        <header>
+            <div class="header-left">
+                <h1>Notification Center</h1>
+                <p>System alerts and automated notifications</p>
+            </div>
+            <div class="header-right">
+                <button class="btn-secondary" onclick="loadNotifications()">
+                    <i class="fas fa-sync-alt"></i> Refresh
+                </button>
+                <button class="btn-primary" onclick="openModal('test-notif-modal')">
+                    <i class="fas fa-paper-plane"></i> Test Notification
+                </button>
+            </div>
+        </header>
+
+        <section class="notifications-list-section">
+            <div id="notifications-list" class="notif-list">
+                <div class="loading-spinner">Loading recent alerts...</div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Test Notification Modal -->
+    <div id="test-notif-modal" class="modal">
+        <div class="modal-content">
+            <h3>Trigger Test Notification</h3>
+            <div class="form-group">
+                <label>Alert Type</label>
+                <select id="test-notif-type">
+                    <option value="Absence">Absence Alert</option>
+                    <option value="Low Attendance">Low Attendance Warning</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Student ID</label>
+                <input type="number" id="test-notif-student-id" placeholder="Enter Student ID (e.g. 1)">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" onclick="closeModal('test-notif-modal')">Cancel</button>
+                <button type="button" class="btn-primary" onclick="triggerTestNotification()">Send Alert</button>
+            </div>
+        </div>
+    </div>
+        </main>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container"></div>
+
+    <!-- Simulation Tool (Debug Only) -->
+    <div class="simulation-tool">
+        <button onclick="simulateScan('A3B2C1D0')">Simulate Adwaith</button>
+        <button onclick="simulateScan('12345678')">Simulate John</button>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+    <!-- Edit Attendance Modal -->
+    <div id="attendance-edit-modal" class="modal">
+        <div class="modal-content">
+            <h3>Edit Attendance Record</h3>
+            <div class="form-grid">
+                <div class="form-group span-2">
+                    <label>Student Name</label>
+                    <input type="text" id="edit-att-name" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Subject</label>
+                    <input type="text" id="edit-att-subject">
+                </div>
+                <div class="form-group">
+                    <label>Status</label>
+                    <select id="edit-att-status">
+                        <option value="Present">Present</option>
+                        <option value="Late">Late</option>
+                        <option value="Absent">Absent</option>
+                        <option value="Manual">Manual</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Time In</label>
+                    <input type="time" id="edit-att-time-in">
+                </div>
+                <div class="form-group">
+                    <label>Time Out</label>
+                    <input type="time" id="edit-att-time-out">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" onclick="closeModal('attendance-edit-modal')">Cancel</button>
+                <button type="button" class="btn-primary" onclick="saveAttendanceEdit()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+    <!-- Dept Modal -->
+    <div id="dept-modal" class="modal">
+        <div class="modal-content">
+            <h3>Add/Edit Department</h3>
+            <div class="form-group">
+                <label>Department Name</label>
+                <input type="text" id="dept-name" placeholder="e.g. Computer Science">
+            </div>
+            <div class="form-group">
+                <label>Code</label>
+                <input type="text" id="dept-code" placeholder="e.g. CS">
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeModal('dept-modal')">Cancel</button>
+                <button class="btn-primary" onclick="saveDepartment()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Subject Modal -->
+    <div id="subject-modal" class="modal">
+        <div class="modal-content">
+            <h3>Add/Edit Subject</h3>
+            <div class="form-group">
+                <label>Subject Name</label>
+                <input type="text" id="subject-name" placeholder="e.g. Data Structures">
+            </div>
+            <div class="form-group">
+                <label>Code</label>
+                <input type="text" id="subject-code" placeholder="e.g. DSA">
+            </div>
+            <div class="form-group">
+                <label>Department</label>
+                <select id="subject-dept-id"></select>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeModal('subject-modal')">Cancel</button>
+                <button class="btn-primary" onclick="saveSubject()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Session Modal -->
+    <div id="session-modal" class="modal">
+        <div class="modal-content">
+            <h3>Add/Edit Session Timing</h3>
+            <div class="form-group">
+                <label>Subject</label>
+                <select id="session-subject-id"></select>
+            </div>
+            <div class="form-group">
+                <label>Start Time</label>
+                <input type="time" id="session-start">
+            </div>
+            <div class="form-group">
+                <label>End Time</label>
+                <input type="time" id="session-end">
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeModal('session-modal')">Cancel</button>
+                <button class="btn-primary" onclick="saveSession()">Save</button>
+            </div>
+        </div>
+    </div>
+    <!-- Toast Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Global Loading Overlay -->
+    <div id="global-loader" class="global-loader">
+        <div class="loader-spinner"></div>
+        <div class="loader-text">SYNCING SYSTEM...</div>
+    </div>
+</body>
+</html>

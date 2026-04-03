@@ -1,0 +1,7 @@
+flask
+flask-cors
+pyserial
+mysql-connector-python
+pandas
+openpyxl
+fpdf2
